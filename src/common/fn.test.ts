@@ -21,9 +21,19 @@ import {
   pad,
   dateformat,
   asQueryArgs,
+  sanitizeTwitchChannel,
 } from './fn'
 
 describe('src/common/fn.ts', () => {
+  describe('sanitizeTwitchChannel', () => {
+    it('normalizes twitch urls and channel prefixes', () => {
+      expect(sanitizeTwitchChannel(' https://www.twitch.tv/Stoneeo ')).toBe('stoneeo')
+      expect(sanitizeTwitchChannel('https://twitch.tv/Stoneeo?x=1')).toBe('stoneeo')
+      expect(sanitizeTwitchChannel('#Stoneeo')).toBe('stoneeo')
+      expect(sanitizeTwitchChannel('@Stoneeo')).toBe('stoneeo')
+    })
+  })
+
   describe('parseHumanDuration', () => {
     const testCases = [
       {

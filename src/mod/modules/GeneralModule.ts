@@ -1,5 +1,5 @@
 import { getChannelPointsCustomRewards } from '../../fn'
-import { logger, clamp, parseHumanDuration, SECOND } from '../../common/fn'
+import { logger, clamp, parseHumanDuration, SECOND, sanitizeTwitchChannel } from '../../common/fn'
 import { commands as commonCommands, newCommandTrigger } from '../../common/commands'
 import type { Socket } from '../../net/WebSocketServer'
 import type { User } from '../../repo/Users'
@@ -238,7 +238,8 @@ class GeneralModule implements Module {
       get: {
         '/api/general/channel-emotes': async (req: any, res: Response, _next: NextFunction) => {
           const client = this.bot.getUserTwitchClientManager(this.user).getHelixClient()
-          const channelId = await client?.getUserIdByNameCached(req.query.channel_name, this.bot.getCache())
+          const channelName = sanitizeTwitchChannel(String(req.query.channel_name || ''))
+          const channelId = await client?.getUserIdByNameCached(channelName, this.bot.getCache())
           const emotes = channelId ? await client?.getChannelEmotes(channelId) : null
           res.send(emotes)
         },
@@ -250,9 +251,12 @@ class GeneralModule implements Module {
         '/api/general/extract-emotes': async (req: any, res: Response, _next: NextFunction) => {
           let userId: string = ''
           const client = this.bot.getUserTwitchClientManager(this.user).getHelixClient()
-          if (req.query.channel && req.query.channel !== this.user.twitch_login) {
+          const ownChannel = sanitizeTwitchChannel(this.user.twitch_login)
+          const requestedChannel = sanitizeTwitchChannel(String(req.query.channel || ownChannel))
+
+          if (requestedChannel && requestedChannel !== ownChannel) {
             userId = await client?.getUserIdByNameCached(
-              req.query.channel || this.user.twitch_login,
+              requestedChannel,
               this.bot.getCache(),
             ) || ''
           } else {
@@ -261,7 +265,7 @@ class GeneralModule implements Module {
 
           if (userId && client) {
             await this.bot.getEmoteParser().loadAssetsForChannel(
-              req.query.channel || this.user.twitch_login,
+              requestedChannel || ownChannel,
               userId,
               client,
             )
@@ -270,7 +274,7 @@ class GeneralModule implements Module {
           const emotes = this.bot.getEmoteParser().extractEmotes(
             req.query.emotesInput,
             null,
-            req.query.channel || this.user.twitch_login,
+            requestedChannel || ownChannel,
           )
           res.send(emotes)
         },

@@ -55,6 +55,16 @@ export const unicodeLength = (str: string): number => {
   return [...str].length
 }
 
+export const sanitizeTwitchChannel = (channel: string): string => {
+  return channel
+    .trim()
+    .replace(/^#/, '')
+    .replace(/^https?:\/\/(www\.)?twitch\.tv\//i, '')
+    .replace(/^@/, '')
+    .split(/[/?#]/)[0]
+    .toLowerCase()
+}
+
 const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const MONTHS_DE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
 
