@@ -10,7 +10,13 @@ export class EmoteParser {
   }
 
   private sanitizeChannel (channel: string) {
-    return channel.replace('#', '').trim().toLowerCase()
+    return channel
+      .trim()
+      .replace(/^#/, '')
+      .replace(/^https?:\/\/(www\.)?twitch\.tv\//i, '')
+      .replace(/^@/, '')
+      .split(/[/?#]/)[0]
+      .toLowerCase()
   }
 
   private extractEmojiEmotes (message: string) {
