@@ -1,8 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EmoteParser } from './EmoteParser'
 import type { TwitchContext } from './twitch'
+import type { TwitchHelixClient } from './TwitchHelixClient'
 
 describe('src/services/EmoteParser.ts', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   describe('extractEmotes', () => {
     const context = (emotes: Map<string, string[]> | null = null): TwitchContext => {
        const ctx: TwitchContext = {
@@ -159,5 +164,65 @@ describe('src/services/EmoteParser.ts', () => {
       const actual = emoteParser.extractEmotes(msgOriginal, context, channel)
       expect(actual).toStrictEqual(expected)
     }))
+  })
+
+  describe('loadAssetsForChannel', () => {
+    it('loads ffz emotes when channel is provided as twitch url', async () => {
+      const ffzResponse = {
+        sets: {
+          1: {
+            emoticons: [
+              {
+                name: 'YuuBooty',
+                urls: {
+                  1: '//cdn.example/yuu-1x.png',
+                  2: '//cdn.example/yuu-2x.png',
+                  4: '//cdn.example/yuu-4x.png',
+                },
+              },
+            ],
+          },
+        },
+      }
+
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+        if (url === 'https://api.frankerfacez.com/v1/room/stoneeo') {
+          return { json: async () => ffzResponse }
+        }
+        if (url === 'https://api.frankerfacez.com/v1/set/global') {
+          return { json: async () => ({ sets: {} }) }
+        }
+        if (url === 'https://api.betterttv.net/3/cached/users/twitch/123') {
+          return { json: async () => ({ channelEmotes: [], sharedEmotes: [] }) }
+        }
+        if (url === 'https://api.betterttv.net/3/cached/emotes/global') {
+          return { json: async () => [] }
+        }
+        if (url === 'https://7tv.io/v3/users/twitch/123') {
+          return { json: async () => ({ status_code: 404 }) }
+        }
+        return { json: async () => ({}) }
+      }))
+
+      const helixClient = {
+        getChannelEmotes: vi.fn().mockResolvedValue({ data: [] }),
+        getGlobalEmotes: vi.fn().mockResolvedValue({ data: [] }),
+      } as unknown as TwitchHelixClient
+
+      const emoteParser = new EmoteParser()
+      await emoteParser.loadAssetsForChannel('https://www.twitch.tv/stoneeo', '123', helixClient)
+
+      expect(
+        emoteParser.extractEmotes(
+          'YuuBooty YuuBooty YuuBooty',
+          null,
+          'https://www.twitch.tv/stoneeo',
+        ),
+      ).toStrictEqual([
+        { url: 'https://cdn.example/yuu-4x.png' },
+        { url: 'https://cdn.example/yuu-4x.png' },
+        { url: 'https://cdn.example/yuu-4x.png' },
+      ])
+    })
   })
 })
