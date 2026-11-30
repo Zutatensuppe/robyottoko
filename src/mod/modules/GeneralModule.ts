@@ -1,6 +1,7 @@
 import { getChannelPointsCustomRewards } from '../../fn'
 import { logger, clamp, parseHumanDuration, SECOND, sanitizeTwitchChannel } from '../../common/fn'
 import { commands as commonCommands, newCommandTrigger } from '../../common/commands'
+import { loadChannelEmotePreviewProviders, loadGlobalEmotePreviewProviders } from '../../services/EmotePreview'
 import type { Socket } from '../../net/WebSocketServer'
 import type { User } from '../../repo/Users'
 import type {
@@ -239,14 +240,13 @@ class GeneralModule implements Module {
         '/api/general/channel-emotes': async (req: any, res: Response, _next: NextFunction) => {
           const client = this.bot.getUserTwitchClientManager(this.user).getHelixClient()
           const channelName = sanitizeTwitchChannel(String(req.query.channel_name || ''))
-          const channelId = await client?.getUserIdByNameCached(channelName, this.bot.getCache())
-          const emotes = channelId ? await client?.getChannelEmotes(channelId) : null
-          res.send(emotes)
+          const providers = await loadChannelEmotePreviewProviders(channelName, client, this.bot.getCache())
+          res.send({ providers })
         },
         '/api/general/global-emotes': async (_req: any, res: Response, _next: NextFunction) => {
           const client = this.bot.getUserTwitchClientManager(this.user).getHelixClient()
-          const emotes = await client?.getGlobalEmotes()
-          res.send(emotes)
+          const providers = await loadGlobalEmotePreviewProviders(client)
+          res.send({ providers })
         },
         '/api/general/extract-emotes': async (req: any, res: Response, _next: NextFunction) => {
           let userId: string = ''

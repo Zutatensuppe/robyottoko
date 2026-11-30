@@ -19,44 +19,10 @@
         <tr>
           <td><code>settings.emotes.displayFn</code></td>
           <td>
-            <div>
-              <div
-                v-for="(displayFn, idx) in val.emotes.displayFn"
-                :key="idx"
-                class="field has-addons mb-1"
-              >
-                <div class="control">
-                  <div
-                    class="select is-small"
-                  >
-                    <select
-                      v-model="val.emotes.displayFn[idx].fn"
-                      @change="sendSettings"
-                    >
-                      <option
-                        v-for="(fn, idx2) in possibleEmoteDisplayFunctions"
-                        :key="idx2"
-                        :value="fn"
-                      >
-                        {{ fn }}
-                      </option>
-                    </select>
-                  </div>
-                </div>
-                <button
-                  class="button is-small"
-                  @click="rmFn(idx)"
-                >
-                  <i class="fa fa-remove" />
-                </button>
-              </div>
-              <button
-                class="button is-small"
-                @click="addFn()"
-              >
-                <i class="fa fa-plus mr-1" /> Add
-              </button>
-            </div>
+            <EmoteDisplayFnEditor
+              v-model="val.emotes.displayFn"
+              @update:modelValue="sendSettings"
+            />
           </td>
           <td>
             When someone writes an emote in the chat, it will show up on the
@@ -74,8 +40,9 @@
 </template>
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { EMOTE_DISPLAY_FN, GeneralModuleSettings, possibleEmoteDisplayFunctions } from '../../../mod/modules/GeneralModuleCommon'
+import type { GeneralModuleSettings } from '../../../mod/modules/GeneralModuleCommon'
 import VolumeSlider from '../VolumeSlider.vue'
+import EmoteDisplayFnEditor from './EmoteDisplayFnEditor.vue'
 
 const props = defineProps<{
   modelValue: GeneralModuleSettings
@@ -86,19 +53,6 @@ const val = ref<GeneralModuleSettings>(JSON.parse(JSON.stringify(props.modelValu
 const emit = defineEmits<{
   (e: 'update:modelValue', val: GeneralModuleSettings): void
 }>()
-
-const rmFn = (idx: number): void => {
-  val.value.emotes.displayFn = val.value.emotes.displayFn.filter((_value, index) => index !== idx)
-  sendSettings()
-}
-
-const addFn = (): void => {
-  val.value.emotes.displayFn.push({
-    fn: EMOTE_DISPLAY_FN.FLOATING_SPACE,
-    args: [],
-  })
-  sendSettings()
-}
 
 watch(() => props.modelValue, (value: GeneralModuleSettings) => {
   val.value = JSON.parse(JSON.stringify(value))
