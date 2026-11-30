@@ -177,7 +177,7 @@ describe('src/services/EmoteParser.ts', () => {
                 urls: {
                   1: '//cdn.example/yuu-1x.png',
                   2: '//cdn.example/yuu-2x.png',
-                  4: '//cdn.example/yuu-4x.png',
+                  4: 'https://cdn.example/yuu-4x.png',
                 },
               },
             ],
