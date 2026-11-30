@@ -1,38 +1,28 @@
-import type { Logger } from '../../../common/fn'
 import type { TwitchHelixClient } from '../../TwitchHelixClient'
 import type { TwitchHelixChannelEmotesResponseData, TwitchHelixGlobalEmotesResponseData } from '../../TwitchHelixClient'
-import { Service } from './Service'
-import type { Emote, LoadedChannelAssets } from './types'
-import { Provider, Scope } from './types'
+import type { Emote } from './types'
+import { isEmote, Provider } from './types'
+
+/** animated (if available) emote image, same url as in chat */
+export const twitchEmoteUrl = (id: string): string => `https://static-cdn.jtvnw.net/emoticons/v2/${id}/default/dark/3.0`
 
 const parseEmote = (obj: any): Emote | null => {
-  const url: string = obj.images['url_4x']
-    || obj.images['url_2x']
-    || obj.images['url_1x']
-    || ''
-  if (!url || !obj.name) {
+  if (!obj.id || !obj.name) {
     return null
   }
   return {
     code: obj.name,
-    img: url,
+    img: twitchEmoteUrl(obj.id),
     type: Provider.TWITCH,
   }
 }
 
 const loadChannelEmotes = async (
   channelId: string,
-  channel: string,
-  loadedChannelAssets: LoadedChannelAssets,
-  log: Logger,
   helixClient: TwitchHelixClient,
-) => {
-  try {
-    const body = await helixClient.getChannelEmotes(channelId)
-    parseBody(body, channel, loadedChannelAssets, Scope.CHANNEL, log)
-  } catch (error) {
-    log.error(error)
-  }
+): Promise<Emote[]> => {
+  const body = await helixClient.getChannelEmotes(channelId)
+  return parseBody(body)
 }
 
 let globalTwitchEmotesBody: TwitchHelixGlobalEmotesResponseData | null
@@ -44,38 +34,20 @@ async function fetchGlobalEmotes(helixClient: TwitchHelixClient) {
 }
 
 const loadGlobalEmotes = async (
-  channel: string,
-  loadedChannelAssets: LoadedChannelAssets,
-  log: Logger,
   helixClient: TwitchHelixClient,
-) => {
-  try {
-    const body = await fetchGlobalEmotes(helixClient)
-    parseBody(body, channel, loadedChannelAssets, Scope.GLOBAL, log)
-  } catch (error) {
-    log.error(error)
-  }
+): Promise<Emote[]> => {
+  const body = await fetchGlobalEmotes(helixClient)
+  return parseBody(body)
 }
 
 const parseBody = (
   body: TwitchHelixChannelEmotesResponseData | TwitchHelixGlobalEmotesResponseData | null,
-  channel: string,
-  loadedChannelAssets: LoadedChannelAssets,
-  scope: Scope,
-  log: Logger,
-) => {
-  const provider = Provider.TWITCH
-  Service.run(provider, scope, channel, log, () => {
-    if (body && body.data) {
-      Object.values(body.data).forEach((twitchEmote: any) => {
-        Service.tryAddEmote(loadedChannelAssets, parseEmote(twitchEmote))
-      })
-
-      Service.checkLoadedAll(loadedChannelAssets, provider, scope)
-    } else {
-      throw new Error('Invalid response body')
-    }
-  })
+): Emote[] => {
+  if (body && body.data) {
+    return Object.values(body.data).map(parseEmote).filter(isEmote)
+  } else {
+    throw new Error('Invalid response body')
+  }
 }
 
 export default {
