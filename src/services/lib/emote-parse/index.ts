@@ -6,42 +6,64 @@ import type { Emote, LoadedChannelAssets, RepEmote } from './types'
 import bttv from './bttv'
 import ffz from './ffz'
 import seventv from './seventv'
-import twitch from './twitch'
+import twitch, { twitchEmoteUrl } from './twitch'
 
 const loadedAssets: Record<string, LoadedChannelAssets> = {}
 
 const log = logger('emote-parse.ts')
+
+/** waits for all sources, a failing source is logged and just contributes no emotes */
+const settle = async (label: string, sources: Promise<Emote[]>[]): Promise<Emote[]> => {
+  const results = await Promise.allSettled(sources)
+  return results.flatMap((result) => {
+    if (result.status === 'fulfilled') {
+      return result.value
+    }
+    log.error({ message: `Failed to load emotes for ${label}`, error: result.reason })
+    return []
+  })
+}
+
+export const loadChannelEmotes = (
+  channel: string,
+  channelId: string,
+  helixClient: TwitchHelixClient,
+): Promise<Emote[]> => settle(channel, [
+  twitch.loadChannelEmotes(channelId, helixClient),
+  ffz.loadChannelEmotes(channel),
+  bttv.loadChannelEmotes(channelId),
+  seventv.loadChannelEmotes(channelId),
+])
+
+export const loadGlobalEmotes = (
+  helixClient: TwitchHelixClient,
+): Promise<Emote[]> => settle('global', [
+  twitch.loadGlobalEmotes(helixClient),
+  ffz.loadGlobalEmotes(),
+  bttv.loadGlobalEmotes(),
+  // 7TV global emotes are not loaded
+])
+
+function compareLength(a: { code: string }, b: { code: string }) {
+  return b.code.length - a.code.length
+}
 
 async function loadConcurrent(
   channelId: string,
   channel: string,
   helixClient: TwitchHelixClient,
 ): Promise<LoadedChannelAssets> {
-  const loadedChannelAssets: LoadedChannelAssets = {
+  const [channelEmotes, globalEmotes] = await Promise.all([
+    loadChannelEmotes(channel, channelId, helixClient),
+    loadGlobalEmotes(helixClient),
+  ])
+  return {
     lastLoadedTs: null,
     channel,
     channelId,
-    emotes: [] as any[],
-    loaded: {
-      [Provider.BTTV]: { global: false, channel: false },
-      [Provider.FFZ]: { global: false, channel: false },
-      [Provider.SEVENTV]: { global: false, channel: false },
-      [Provider.TWITCH]: { global: false, channel: false },
-    },
+    // longest codes first, so that eg. 'KEKW' is detected before 'KEK'
+    emotes: [...channelEmotes, ...globalEmotes].sort(compareLength),
   }
-
-  await Promise.allSettled([
-    ffz.loadChannelEmotes(channel, loadedChannelAssets, log),
-    ffz.loadGlobalEmotes(channel, loadedChannelAssets, log),
-    bttv.loadChannelEmotes(channelId, channel, loadedChannelAssets, log),
-    bttv.loadGlobalEmotes(channel, loadedChannelAssets, log),
-    seventv.loadChannelEmotes(channelId, channel, loadedChannelAssets, log),
-    seventv.loadGlobalEmotes(loadedChannelAssets),
-    twitch.loadChannelEmotes(channelId, channel, loadedChannelAssets, log, helixClient),
-    twitch.loadGlobalEmotes(channel, loadedChannelAssets, log, helixClient),
-  ])
-
-  return loadedChannelAssets
 }
 
 function compareEnd(a: { end: number }, b: { end: number }) {
@@ -100,7 +122,7 @@ function detectTwitchEmotes(message: string, userstate: TwitchContext | null): E
   repEmotes.forEach((ele) => {
     emotes.push({
       code: message.substring(ele.start, ele.end + 1),
-      img: `https://static-cdn.jtvnw.net/emoticons/v2/${ele.rep}/default/dark/3.0`,
+      img: twitchEmoteUrl(ele.rep),
       type: Provider.TWITCH,
     })
     message = message.substring(0, ele.start) + message.substring(ele.end + 1, message.length)

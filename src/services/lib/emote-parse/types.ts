@@ -17,22 +17,11 @@ export interface Emote {
   type: Provider
 }
 
-export enum Scope {
-  GLOBAL = 'global',
-  CHANNEL = 'channel',
-}
-
-type ScopeMap = Record<Scope, boolean>
+export const isEmote = (emote: Emote | null): emote is Emote => emote !== null
 
 export interface LoadedChannelAssets {
   lastLoadedTs: null | number
   channel: string
   channelId: string
   emotes: Emote[]
-  loaded: {
-    [Provider.BTTV]: ScopeMap
-    [Provider.FFZ]: ScopeMap
-    [Provider.SEVENTV]: ScopeMap
-    [Provider.TWITCH]: ScopeMap
-  }
 }

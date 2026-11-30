@@ -1,8 +1,5 @@
-import type { Logger } from '../../../common/fn'
-import { Service } from './Service'
-import type { Emote, LoadedChannelAssets} from './types'
-import { Scope} from './types'
-import { Provider } from './types'
+import type { Emote } from './types'
+import { isEmote, Provider } from './types'
 
 const parseEmote = (obj: any): Emote | null => {
   const img = obj.urls[4] != undefined ? obj.urls[4]
@@ -31,54 +28,26 @@ const fetchGlobalEmotes = async () => {
   return globalFfzEmotesBody
 }
 
-const parseBody = (
-  body: any,
-  channel: string,
-  loadedChannelAssets: LoadedChannelAssets,
-  scope: Scope,
-  log: Logger,
-) => {
-  const provider = Provider.FFZ
-  Service.run(provider, scope, channel, log, () => {
-    if (body.status === 404) {
-      return
-    }
-
-    Object.values(body.sets).forEach((emoteSet: any) => {
-      Object.values(emoteSet.emoticons).forEach((ffzEmote: any) => {
-        Service.tryAddEmote(loadedChannelAssets, parseEmote(ffzEmote))
-      })
-    })
-
-    Service.checkLoadedAll(loadedChannelAssets, provider, scope)
-  })
+const parseBody = (body: any): Emote[] => {
+  if (body.status === 404) {
+    return []
+  }
+  return Object.values(body.sets)
+    .flatMap((emoteSet: any) => Object.values(emoteSet.emoticons).map(parseEmote))
+    .filter(isEmote)
 }
 
-const loadGlobalEmotes = async (
-  channel: string,
-  loadedChannelAssets: LoadedChannelAssets,
-  log: Logger,
-) => {
-  try {
-    const body = await fetchGlobalEmotes()
-    parseBody(body, channel, loadedChannelAssets, Scope.GLOBAL, log)
-  } catch (error) {
-    log.error(error)
-  }
+const loadGlobalEmotes = async (): Promise<Emote[]> => {
+  const body = await fetchGlobalEmotes()
+  return parseBody(body)
 }
 
 const loadChannelEmotes = async (
   channel: string,
-  loadedChannelAssets: LoadedChannelAssets,
-  log: Logger,
-) => {
-  try {
-    const res = await fetch(`https://api.frankerfacez.com/v1/room/${channel}`)
-    const body = await res.json()
-    parseBody(body, channel, loadedChannelAssets, Scope.CHANNEL, log)
-  } catch (error) {
-    log.error(error)
-  }
+): Promise<Emote[]> => {
+  const res = await fetch(`https://api.frankerfacez.com/v1/room/${channel}`)
+  const body = await res.json()
+  return parseBody(body)
 }
 
 export default {
