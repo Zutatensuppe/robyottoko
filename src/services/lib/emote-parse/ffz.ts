@@ -11,9 +11,13 @@ const parseEmote = (obj: any): Emote | null => {
   if (!obj.name) {
     return null
   }
+  const imgUrl = `${img || ''}`
+  if (!imgUrl) {
+    return null
+  }
   return {
     code: obj.name,
-    img: `https:${img}`,
+    img: imgUrl.startsWith('//') ? `https:${imgUrl}` : imgUrl,
     type: Provider.FFZ,
   }
 }
