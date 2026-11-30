@@ -67,6 +67,29 @@ export interface GeneralModuleEmotesEventData {
   }[]
 }
 
+export const emotePreviewProviders = ['twitch', 'ffz', 'bttv', 'seventv'] as const
+
+export type EmotePreviewProvider = typeof emotePreviewProviders[number]
+
+export interface EmotePreviewEmote {
+  url: string
+  name: string
+}
+
+export type EmotePreviewProviders = Record<EmotePreviewProvider, EmotePreviewEmote[]>
+
+export const emptyEmotePreviewProviders = (): EmotePreviewProviders => ({
+  twitch: [],
+  ffz: [],
+  bttv: [],
+  seventv: [],
+})
+
+/** response of /api/general/channel-emotes and /api/general/global-emotes */
+export interface EmotePreviewResponseData {
+  providers: EmotePreviewProviders
+}
+
 export interface GeneralModuleWsEventData {
   enabled: boolean
   commands: Command[]

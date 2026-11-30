@@ -1,140 +1,91 @@
 <template>
-  <div>
+  <div class="emotes-effect">
     <table>
       <tr>
         <th>Display Functions:</th>
         <td>
-          <div
-            v-if="val.data.displayFn.length"
-          >
-            <div
-              v-for="(displayFn, idx) in val.data.displayFn"
-              :key="idx"
-              class="field has-addons mb-1"
-            >
-              <div class="control">
-                <div
-                  class="select is-small"
-                >
-                  <select v-model="val.data.displayFn[idx].fn">
-                    <option
-                      v-for="(fn, idx2) in possibleEmoteDisplayFunctions"
-                      :key="idx2"
-                      :value="fn"
-                    >
-                      {{ fn }}
-                    </option>
-                  </select>
-                </div>
-              </div>
-              <button
-                class="button is-small"
-                @click="rmFn(idx)"
-              >
-                <i class="fa fa-remove" />
-              </button>
-            </div>
-          </div>
-          <div v-else>
-            No display function added yet
-          </div>
-          <button
-            class="button is-small"
-            @click="addFn()"
-          >
-            <i class="fa fa-plus mr-1" /> Add
-          </button>
+          <EmoteDisplayFnEditor
+            v-model="val.data.displayFn"
+            :emote-urls="selectedUrls"
+          />
         </td>
       </tr>
       <tr>
         <th>Emotes:</th>
         <td>
-          <div>
-            <div
-              v-if="val.data.emotes.length"
-              class="emote-select"
-            >
+          <div class="p-2 has-background-white-bis">
+            <div class="is-flex is-align-items-center is-size-7 mb-1">
+              <span class="mr-2">Selected</span>
+              <span
+                class="tag is-rounded"
+                :class="{ 'is-info': val.data.emotes.length }"
+              >{{ val.data.emotes.length }}</span>
+              <a
+                v-if="val.data.emotes.length"
+                class="ml-auto has-text-grey"
+                @click="val.data.emotes = []"
+              ><i class="fa fa-trash-o mr-1" />remove all</a>
+            </div>
+            <div class="emote-selection-list is-flex is-flex-wrap-wrap is-align-items-center">
               <img
                 v-for="(emote, idx) in val.data.emotes"
                 :key="idx"
                 :src="emote.url"
                 class="is-clickable"
+                alt=""
+                title="Click to remove"
                 @click="removeEmote(idx)"
               >
+              <span
+                v-if="!val.data.emotes.length"
+                class="has-text-grey is-size-7"
+              >No emotes added yet. Pick some below or add them by text.</span>
             </div>
-            <div
-              v-else
-              class="emote-select"
-            >
-              No emotes added yet
-            </div>
-
-            <div class="field has-addons">
-              <div class="control">
+            <div class="field has-addons mt-2 mb-0">
+              <div class="control is-expanded">
                 <StringInput
                   v-model="emotesInput"
-                  placeholder="Enter emotes here"
+                  placeholder="Enter emotes here, e.g. Kappa"
+                  @keydown.enter="addExtractedEmotes"
                 />
               </div>
               <div class="control">
                 <StringInput
                   v-model="emotesChannelInput"
                   placeholder="(Optional) channel"
+                  @keydown.enter="addExtractedEmotes"
                 />
               </div>
-              <button
-                class="button is-small"
-                @click="addExtractedEmotes"
-              >
-                <i class="fa fa-plus mr-1" /> Add emotes
-              </button>
-            </div>
-
-            Channels:
-            <div class="field has-addons">
               <div class="control">
-                <StringInput
-                  v-model="channelNameInput"
-                  placeholder="Enter channel name here"
-                />
-              </div>
-              <button
-                class="button is-small"
-                @click="loadChannelEmotes"
-              >
-                <i class="fa fa-plus mr-1" /> Show emotes from channel
-              </button>
-            </div>
-            <div class="emote-select">
-              Select emotes to display:
-              <div
-                v-for="(emotesSet, idx) in possibleEmoteSets"
-                :key="idx"
-              >
-                <div class="emote-set-name">
-                  {{ emotesSet.name }}
-                </div>
-                <img
-                  v-for="(emote, idx2) in emotesSet.emotes"
-                  :key="idx2"
-                  :src="emote"
-                  class="is-clickable"
-                  @click="addEmote(emote)"
+                <button
+                  class="button is-small"
+                  :disabled="!emotesInput.trim()"
+                  @click="addExtractedEmotes"
                 >
+                  <i class="fa fa-plus mr-1" /> Add emotes
+                </button>
               </div>
             </div>
           </div>
+
+          <EmotePicker
+            class="mt-3"
+            :selected-urls="selectedUrls"
+            @add="addEmote"
+            @remove="removeOneEmote"
+          />
         </td>
       </tr>
     </table>
   </div>
 </template>
 <script setup lang="ts">
-import type { EmotesEffectData, EmoteSet } from '../../../../types'
-import { onBeforeMount, ref, watch } from 'vue'
-import { EMOTE_DISPLAY_FN, possibleEmoteDisplayFunctions } from '../../../../mod/modules/GeneralModuleCommon'
+import type { EmotesEffectData } from '../../../../types'
+import { computed, ref, watch } from 'vue'
 import api from '../../../_api'
 import StringInput from '../../StringInput.vue'
+import EmoteDisplayFnEditor from '../EmoteDisplayFnEditor.vue'
+import EmotePicker from './EmotePicker.vue'
 import { useToast } from 'vue-toastification'
 
 const props = defineProps<{
@@ -144,22 +95,12 @@ const props = defineProps<{
 const toast = useToast()
 
 const val = ref<EmotesEffectData>(props.modelValue)
-const possibleEmoteSets = ref<EmoteSet[]>([])
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: EmotesEffectData): void
 }>()
 
-const rmFn = (idx: number): void => {
-  val.value.data.displayFn = val.value.data.displayFn.filter((_value, index) => index !== idx)
-}
-
-const addFn = (): void => {
-  val.value.data.displayFn.push({
-    fn: EMOTE_DISPLAY_FN.FLOATING_SPACE,
-    args: [],
-  })
-}
+const selectedUrls = computed<string[]>(() => val.value.data.emotes.map(emote => emote.url))
 
 const removeEmote = (idx: number): void => {
   val.value.data.emotes = val.value.data.emotes.filter((_value, index) => index !== idx)
@@ -169,12 +110,18 @@ const addEmote = (url: string): void => {
   val.value.data.emotes.push({ url })
 }
 
+const removeOneEmote = (url: string): void => {
+  const idx = val.value.data.emotes.map(emote => emote.url).lastIndexOf(url)
+  if (idx >= 0) {
+    removeEmote(idx)
+  }
+}
+
 const emotesInput = ref<string>('')
 const emotesChannelInput = ref<string>('')
-const channelNameInput = ref<string>('')
 
 const addExtractedEmotes = async (): Promise<void> => {
-  if (!emotesInput.value) {
+  if (!emotesInput.value.trim()) {
     return
   }
   const res = await api.getExtractedEmotes(emotesInput.value, emotesChannelInput.value)
@@ -188,6 +135,7 @@ const addExtractedEmotes = async (): Promise<void> => {
       toast.error('No emotes could be extracted.')
     } else {
       val.value.data.emotes.push(...json)
+      emotesInput.value = ''
     }
   } catch (e) {
     toast.error('Error extracting emotes.')
@@ -195,40 +143,39 @@ const addExtractedEmotes = async (): Promise<void> => {
   }
 }
 
-const loadChannelEmotes = async (): Promise<void> => {
-  const channelName = channelNameInput.value
-  if (possibleEmoteSets.value.find(set => set.name === channelName)) {
-    return
-  }
-
-  const res = await api.getGeneralChannelEmotes(channelName)
-  const json = await res.json()
-  possibleEmoteSets.value.unshift({
-    name: channelName,
-    emotes: json.data.map((emoteData: any) => `https://static-cdn.jtvnw.net/emoticons/v2/${emoteData.id}/default/dark/3.0`),
-  })
-}
-
-onBeforeMount(async () => {
-  possibleEmoteSets.value = []
-  const res = await api.getGeneralGlobalEmotes()
-  const json = await res.json()
-  possibleEmoteSets.value.push({
-    name: 'global',
-    emotes: json.data.map((emoteData: any) => `https://static-cdn.jtvnw.net/emoticons/v2/${emoteData.id}/default/dark/3.0`),
-  })
-})
-
 watch(val, (newValue: EmotesEffectData) => {
   emit('update:modelValue', newValue)
 }, { deep: true })
 </script>
 
 <style lang="scss">
-.emote-select {
-  img { width: 32px; }
+// the command editor modal sizes itself by its content:
+// take the space the preview + picker need, as far as the screen allows
+.emotes-effect {
+  min-width: min(880px, calc(100vw - 160px));
+
+  > table {
+    width: 100%;
+
+    > tr > th {
+      width: 1%;
+      padding-right: .75rem;
+      white-space: nowrap;
+      vertical-align: top;
+    }
+  }
 }
-.emote-set-name {
-  font-weight: bold;
+
+.emote-selection-list {
+  gap: 4px;
+  min-height: 32px;
+
+  img {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+
+    &:hover { opacity: .5; }
+  }
 }
 </style>
